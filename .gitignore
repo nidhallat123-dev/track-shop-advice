@@ -1,0 +1,8 @@
+.env
+data/
+exports/
+__pycache__/
+*.pyc
+credentials*.json
+service-account*.json
+dist/

@@ -1,0 +1,13 @@
+{
+  "name": "track-shop-advice",
+  "owner": {
+    "name": "Nevora"
+  },
+  "plugins": [
+    {
+      "name": "track-shop-advice",
+      "source": "./",
+      "description": "Trouve des commerces indépendants sans site web, avec un constat vérifié."
+    }
+  ]
+}

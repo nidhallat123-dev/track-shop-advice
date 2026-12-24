@@ -1,0 +1,271 @@
+# Chaînes et franchises à exclure, une par ligne. Accents et majuscules ignorés.
+# « Jean Coutu » exclut aussi « Pharmacie Jean Coutu ».
+# « =Metro » exclut seulement un commerce nommé exactement « Metro ».
+
+# Alimentation et dépanneurs
+=Metro
+Metro Plus
+=Maxi
+Maxi & Cie
+Provigo
+IGA
+Super C
+Intermarché
+Loblaws
+Walmart
+Costco
+Marché Adonis
+=Adonis
+Rachelle Béry
+Bonichoix
+Marché Richelieu
+Marché Tradition
+Couche-Tard
+Boni-Soir
+Beau-Soir
+7-Eleven
+Petro-Canada
+Ultramar
+Esso
+=Shell
+M&M Food Market
+Aliments M&M
+SAQ
+SQDC
+Première Moisson
+Au Pain Doré
+Multimags
+Marché Metro
+Supermarché Metro
+Inter Marché
+Marchés Tradition
+Bonisoir
+Station-service Shell
+
+# Pharmacies, santé, lunettes
+Jean Coutu
+Pharmaprix
+Familiprix
+Uniprix
+Proxim
+=Brunet
+Pharmacie Brunet
+=Iris
+Optical Center
+=New Look
+Greiche & Scaff
+Lenscrafters
+Centre dentaire Lapointe
+=Lobe
+Acuitis
+BonLook
+Newlook
+=Medicus
+
+# Restaurants et cafés
+McDonald's
+Tim Hortons
+Tim Horton
+A&W
+Subway
+Burger King
+Wendy's
+KFC
+PFK
+Harvey's
+Dairy Queen
+Five Guys
+Popeyes
+Taco Bell
+Domino's
+Pizza Hut
+Pizza Pizza
+Boston Pizza
+Pizza Salvatoré
+Double Pizza
+Little Caesars
+=Mikes
+St-Hubert
+Rôtisserie Benny
+Benny & Co
+=Scores
+=La Cage
+Cage Brasserie Sportive
+Bâton Rouge
+Normandin
+=Valentine
+=Lafleur
+La Belle Province
+Belle Pro
+Frite Alors
+Poutineville
+Chez Ashton
+Thaï Express
+Tiki-Ming
+Sushi Shop
+Aki Sushi
+Yamu Yamu Sushi
+Bento Sushi
+Poke Monster
+Poké Station
+=Amir
+Boustan
+=Basha
+Osmow's
+Villa Madina
+Jack Le Coq
+Copper Branch
+Quiznos
+Mr Sub
+Allô Mon Coco
+Chez Cora
+=Cora
+Eggspectation
+Tutti Frutti
+Ben & Florentine
+Starbucks
+Second Cup
+Café Dépôt
+Presse Café
+Van Houtte
+Java U
+Dunkin
+Krispy Kreme
+La Diperie
+Menchie's
+Yogen Früz
+Rocky Mountain Chocolate
+Juliette & Chocolat
+Gong Cha
+Chatime
+Presotea
+CoCo Fresh Tea
+Real Fruit Bubble Tea
+DavidsTea
+Cacao 70
+Columbus Café & Co
+Aux Merveilleux de Fred
+Kinton Ramen
+Sansotei Ramen
+Kusmi Tea
+L'Oeufrier
+Mamie Clafoutis
+Moulins La Fayette
+Mr. Puffs
+Pizzédélic
+Piazzédelic
+Pizzéria NO.900
+Poulet Rouge
+Palgong Tea
+William J. Walter
+Félix & Norton
+Shaker Cuisine & Mixologie
+Casa Grecque
+Pacini
+Pür & Simple
+Eggsquis
+Moe's Deli
+Jack Astor's
+Nando's
+Freshii
+Pita Pit
+Quesada
+Mucho Burrito
+BarBurrito
+Sushi Taxi
+Chocolato
+
+# Magasins
+Dollarama
+Tigre Géant
+Village des Valeurs
+Canadian Tire
+Rona
+Réno-Dépôt
+Home Depot
+Home Hardware
+BMR
+Patrick Morin
+Bureau en Gros
+Best Buy
+Winners
+HomeSense
+Marshalls
+=Simons
+La Maison Simons
+Structube
+IKEA
+Brault & Martineau
+=Léon's
+Stokes
+Renaud-Bray
+=Archambault
+=Indigo
+Sports Experts
+Mat & Max
+Mondou
+Global Pet Foods
+Pet Valu
+Reitmans
+Ardène
+=Aldo
+H&M
+Zara
+Uniqlo
+Lululemon
+Urban Outfitters
+American Apparel
+Little Burgundy
+Foot Locker
+=Yellow
+Chaussures Yellow
+L'Équipeur
+Sephora
+Bath & Body Works
+The Body Shop
+=Lush
+Edible Arrangements
+Boutique Courir
+Bétonel
+Dix Mille Villages
+Dormez-Vous
+EQ3
+=L'Intervalle
+=Lolë
+Matt & Nat
+Pattes et Griffes
+Pattes & Griffes
+=Renaissance
+Renaissance Librairie
+=Rudsak
+Tristan Entrepôt
+=Tristan
+
+# Téléphonie et services
+=Bell
+Telus
+=Rogers
+Fido
+Koodo
+Vidéotron
+Virgin Plus
+Freedom Mobile
+Comptant.com
+The UPS Store
+Midas
+Monsieur Muffler
+=Speedy
+Point S
+Éconofitness
+Énergie Cardio
+Nautilus Plus
+Anytime Fitness
+World Gym
+Orangetheory
+The Ten Spot
+First Choice Haircutters
+Easy Financière
+Fairstone
+Fix Auto
+Hilton
+Voyages Club Adventure

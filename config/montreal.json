@@ -1,0 +1,43 @@
+{
+  "bbox": [45.40, -73.98, 45.71, -73.47],
+  "overpass_url": "https://overpass-api.de/api/interpreter",
+  "overpass_secours": "https://overpass.private.coffee/api/interpreter",
+  "nominatim_url": "https://nominatim.openstreetmap.org/search",
+  "ville_csv_url": "https://donnees.montreal.ca/dataset/c1d65779-d3cb-44e8-af0a-b9f2c5f7766d/resource/28a4957d-732e-48f9-8adb-0624867d9bb0/download/businesses.csv",
+  "quota": {
+    "text_pro": {"alerte_mois": 4000, "max_mois": 4990, "max_jour": 160},
+    "text_enterprise": {"alerte_mois": 800, "max_mois": 990, "max_jour": 32}
+  },
+  "match": {
+    "distance_m": 75,
+    "distance_large_m": 250,
+    "sim_min": 0.5,
+    "sim_forte": 0.8
+  },
+  "ville_types": [
+    "Restaurant",
+    "Épicerie avec préparation",
+    "Épicerie",
+    "Restaurant service rapide",
+    "Bar salon, taverne",
+    "Magasin à rayons",
+    "Casse-croûte",
+    "Pâtisserie/Boulangerie",
+    "Restaurant mets pour emporter",
+    "Boucherie-épicerie",
+    "Supermarché",
+    "Traiteur",
+    "Boulangerie",
+    "Charcuterie",
+    "Bar laitier",
+    "Bar laitier saisonnier",
+    "Brasserie",
+    "Aliments naturels",
+    "Boucherie",
+    "Confiserie/chocolaterie",
+    "Poissonnerie",
+    "Charcuterie/fromage",
+    "Pâtisserie-dépôt",
+    "Café, thé, infusion, tisane"
+  ]
+}

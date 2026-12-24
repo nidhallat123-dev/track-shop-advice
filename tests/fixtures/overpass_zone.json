@@ -1,0 +1,39 @@
+{
+  "version": 0.6,
+  "generator": "fixture fictive, sans limite administrative réelle",
+  "elements": [
+    {
+      "type": "relation", "id": 900001,
+      "tags": {"boundary": "administrative", "name": "Quartier fictif"},
+      "members": [
+        {
+          "type": "way", "ref": 910001, "role": "outer",
+          "geometry": [
+            {"lat": 45.50, "lon": -73.61},
+            {"lat": 45.50, "lon": -73.57},
+            {"lat": 45.56, "lon": -73.57}
+          ]
+        },
+        {
+          "type": "way", "ref": 910002, "role": "outer",
+          "geometry": [
+            {"lat": 45.50, "lon": -73.61},
+            {"lat": 45.56, "lon": -73.61},
+            {"lat": 45.56, "lon": -73.57}
+          ]
+        },
+        {
+          "type": "way", "ref": 910003, "role": "inner",
+          "geometry": [
+            {"lat": 45.52, "lon": -73.60},
+            {"lat": 45.52, "lon": -73.58},
+            {"lat": 45.54, "lon": -73.58},
+            {"lat": 45.54, "lon": -73.60},
+            {"lat": 45.52, "lon": -73.60}
+          ]
+        },
+        {"type": "node", "ref": 920001, "role": "admin_centre"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "version": 0.6,
+  "generator": "fixture fictive, sans données réelles",
+  "elements": [
+    {
+      "type": "node", "id": 123, "lat": 45.51, "lon": -73.59,
+      "tags": {
+        "name": "Café fictif des Nuages", "amenity": "cafe",
+        "addr:housenumber": "  12  ", "addr:street": " Rue   imaginaire "
+      }
+    },
+    {
+      "type": "way", "id": 456,
+      "center": {"lat": 45.515, "lon": -73.595},
+      "tags": {
+        "name": "Boulangerie fictive", "shop": "bakery", "amenity": "cafe",
+        "addr:street": " Allée   inventée ",
+        "website": "https://boulangerie.example.invalid",
+        "contact:website": "https://contact.example.invalid",
+        "facebook": "https://facebook.example.invalid/boulangerie"
+      }
+    },
+    {
+      "type": "relation", "id": 789,
+      "center": {"lat": 45.512, "lon": -73.598},
+      "tags": {
+        "name": "Cordonnier fictif", "craft": "shoemaker",
+        "contact:facebook": "https://facebook.example.invalid/cordonnier"
+      }
+    },
+    {
+      "type": "node", "id": 124, "lat": 45.51, "lon": -73.59,
+      "tags": {"shop": "books"}
+    },
+    {
+      "type": "node", "id": 125, "lat": 45.51, "lon": -73.59,
+      "tags": {"name": "  \t ", "shop": "books"}
+    },
+    {
+      "type": "node", "id": 126, "lat": 45.51, "lon": -73.59,
+      "tags": {"name": "Local fictif vacant", "shop": "vacant", "amenity": "cafe"}
+    },
+    {
+      "type": "node", "id": 127, "lat": 45.51,
+      "tags": {"name": "Point fictif incomplet", "amenity": "restaurant"}
+    },
+    {
+      "type": "way", "id": 457,
+      "tags": {"name": "Salle fictive sans centre", "leisure": "fitness_centre"}
+    }
+  ]
+}

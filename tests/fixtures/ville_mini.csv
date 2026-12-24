@@ -1,0 +1,7 @@
+business_id,name,address,city,state,type,statut,date_statut,latitude,longitude,x,y
+v1, Restaurant  des Nuages ," 12  Rue imaginaire, local 2   ",Ville différente,"Québec, Canada",Restaurant,Ouvert,20261201,45.51,-73.59,0,0
+v2,Restaurant fermé,14 Rue imaginaire,Montréal,Québec,Restaurant,Fermé,20261201,45.51,-73.59,0,0
+v3,Garderie fictive,16 Rue imaginaire,Montréal,Québec,Garderie,Ouvert,20261201,45.51,-73.59,0,0
+v4,Épicerie hors zone,18 Rue imaginaire,Montréal,Québec,Épicerie,Ouvert,20261201,45.57,-73.59,0,0
+v5,Restaurant sans latitude,20 Rue imaginaire,Montréal,Québec,Restaurant,Ouvert,20261201,,-73.59,0,0
+v6,Boulangerie fictive,22 Rue imaginaire   ,Autre ville,Québec,Boulangerie,Ouvert,20261201,45.515,-73.595,0,0

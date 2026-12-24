@@ -1,7 +1,8 @@
 """Persistance des sources indépendantes, vérifications et réservations."""
 
+import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
@@ -48,6 +49,14 @@ def connect(path: str = "data/tsa.sqlite") -> sqlite3.Connection:
                 commerce_id INTEGER PRIMARY KEY,
                 sorti_le TEXT
             );
+            CREATE TABLE IF NOT EXISTS metiers_vus (
+                place_id TEXT PRIMARY KEY,
+                sorti_le TEXT
+            );
+            CREATE TABLE IF NOT EXISTS metiers_recherches (
+                requete TEXT PRIMARY KEY,
+                faite_le TEXT
+            );
             CREATE TABLE IF NOT EXISTS lieux (
                 relation INTEGER PRIMARY KEY,
                 zone TEXT,
@@ -60,6 +69,15 @@ def connect(path: str = "data/tsa.sqlite") -> sqlite3.Connection:
                 requete TEXT PRIMARY KEY,
                 relation INTEGER
             );
+            CREATE TABLE IF NOT EXISTS sites (
+                commerce_id INTEGER PRIMARY KEY,
+                url TEXT,
+                analyse_le TEXT,
+                statut TEXT,
+                score INTEGER,
+                signaux TEXT,
+                codes TEXT
+            );
         """)
         colonnes = {ligne[1] for ligne in conn.execute("PRAGMA table_info(commerces)")}
         for colonne in ("marque", "telephone", "courriel", "liens", "noms_alt", "vu_le"):
@@ -68,6 +86,8 @@ def connect(path: str = "data/tsa.sqlite") -> sqlite3.Connection:
                 conn.execute(f"ALTER TABLE commerces ADD COLUMN {colonne} TEXT")
         if "site_verifie" not in {ligne[1] for ligne in conn.execute("PRAGMA table_info(verifications)")}:
             conn.execute("ALTER TABLE verifications ADD COLUMN site_verifie INTEGER")
+        if "codes" not in {ligne[1] for ligne in conn.execute("PRAGMA table_info(sites)")}:
+            conn.execute("ALTER TABLE sites ADD COLUMN codes TEXT")
     except Exception:
         conn.close()
         raise
@@ -120,6 +140,38 @@ def save_verification(conn, commerce_id, place_id, couleur, statut, site_verifie
                 site_verifie = excluded.site_verifie
         """, (commerce_id, place_id, couleur, statut, datetime.now(timezone.utc).isoformat(),
               int(site_verifie)))
+
+
+def lire_site(conn, commerce_id, url, jours=30) -> dict | None:
+    """Analyse récente de cette même adresse, sinon None."""
+    limite = (datetime.now(timezone.utc) - timedelta(days=jours)).isoformat()
+    ligne = conn.execute("""
+        SELECT statut, score, signaux, analyse_le, codes FROM sites
+        WHERE codes IS NOT NULL AND commerce_id = ? AND url = ? AND analyse_le >= ?
+    """, (commerce_id, url, limite)).fetchone()
+    if ligne is None:
+        return None
+    return {"statut": ligne[0], "score": ligne[1], "signaux": json.loads(ligne[2]),
+            "analyse_le": ligne[3], "codes": json.loads(ligne[4])}
+
+
+def save_site(conn, commerce_id, url, analyse) -> dict:
+    """Mémoriser l'analyse d'une adresse venue d'OSM, jamais d'une adresse Google."""
+    analyse_le = datetime.now(timezone.utc).isoformat()
+    with conn:
+        conn.execute("""
+            INSERT INTO sites (commerce_id, url, analyse_le, statut, score, signaux, codes)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(commerce_id) DO UPDATE SET
+                url = excluded.url,
+                analyse_le = excluded.analyse_le,
+                statut = excluded.statut,
+                score = excluded.score,
+                signaux = excluded.signaux,
+                codes = excluded.codes
+        """, (commerce_id, url, analyse_le, analyse["statut"], analyse["score"],
+              json.dumps(analyse["signaux"], ensure_ascii=False), json.dumps(analyse["codes"])))
+    return {**analyse, "analyse_le": analyse_le}
 
 
 def save_constats(conn, commerce_ids) -> None:

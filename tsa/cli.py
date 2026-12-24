@@ -15,17 +15,21 @@ from datetime import date
 from pathlib import Path
 
 from tsa.chaines import ids_chaines
-from tsa.classement import classer
+from tsa.classement import classer, site_connu
 from tsa.config import base_par_defaut, load_config
-from tsa.constat import rediger, selectionner, texte as texte_constats
-from tsa.db import connect, save_constats, save_verification, upsert_commerce
+from tsa.constat import (rediger, rediger_site, selectionner, selectionner_sites,
+                         texte as texte_constats)
+from tsa.db import (connect, lire_site, save_constats, save_site, save_verification,
+                    upsert_commerce)
 from tsa.fusion import fusionner
 from tsa.google import ErreurGoogle, charger_cle, chercher, meilleur_match
 from tsa.google_cloud import DOSSIER, ErreurCloud, acces_present, consommation
-from tsa.lieux import est_perimetre_montreal, lieu_connu, trouver_lieu
+from tsa.lieux import est_perimetre_montreal, langue, lieu_connu, trouver_lieu
+from tsa.metiers import METIERS, TOUS, memoriser, rechercher
 from tsa.notifier import notifier as notifier_macos
 from tsa.osm import fetch_commerces, fetch_segments
 from tsa.quota import QuotaEpuise, QuotaGuard
+from tsa.site import FILTRES, HorsLigne, analyser, correspond
 from tsa.texte import normaliser
 from tsa.ville import lire_ville, telecharger_ville
 
@@ -85,6 +89,14 @@ def _limite(value):
     return nombre
 
 
+def _filtres(value):
+    """Lire « sans » ou « http,telephone » ; l'ordre et les doublons ne comptent pas."""
+    noms = sorted({nom.strip() for nom in value.split(",") if nom.strip()})
+    if not noms or not set(noms) <= {"sans", *FILTRES} or ("sans" in noms and len(noms) > 1):
+        raise argparse.ArgumentTypeError("filtre de site inconnu ou incompatible")
+    return tuple(noms)
+
+
 def _parser():
     parser = _ArgumentParser(prog="tsa", description="Prospection locale : Montréal et Laval, ou toute ville d'OSM.")
     commandes = parser.add_subparsers(dest="commande", required=True,
@@ -113,8 +125,34 @@ def _parser():
                          help="plafond de nouveaux appels Google (défaut : 0, aucune clé lue)")
     constat.add_argument("--sans-site", action="store_true",
                          help="retenir aussi les fiches Google sans site web (tarif Enterprise, 32 par jour)")
+    constat.add_argument("--site-faible", action="store_true",
+                         help="retenir les commerces dont le site a des défauts visibles (sans Google)")
+    constat.add_argument("--sites-max", type=_limite, default=40, metavar="N",
+                         help="nombre maximal de sites visités avec --site-faible (défaut : 40)")
     constat.add_argument("--deja-vus", action="store_true", help="inclure les commerces déjà présentés")
     constat.add_argument("--json", action="store_true", help="écrire uniquement l'objet JSON sur stdout")
+    metier = commandes.add_parser("metier", help="trouver des métiers haut de gamme sans site web")
+    metier.add_argument("metier", choices=(TOUS, *METIERS), metavar="METIER",
+                        help=f"{TOUS} (tous à la fois), " + ", ".join(METIERS))
+    metier.add_argument("--zone", metavar="ZONE",
+                        help="quartier, « Laval » ou « Montréal » pour toute l'île, secteur par secteur")
+    metier.add_argument("--ville", metavar="VILLE", help="autre ville, avec son pays : « Barcelone, Espagne »")
+    metier.add_argument("--requete", metavar="TEXTE",
+                        help="mots à chercher dans la langue locale, à la place de ceux du métier")
+    metier.add_argument("--nombre", type=_limite, default=5, metavar="N",
+                        help="nombre de constats demandés (défaut : 5)")
+    metier.add_argument("--appels-max", type=_limite, default=5, metavar="N",
+                        help="plafond de recherches Google, 20 fiches chacune (défaut : 5)")
+    metier.add_argument("--site-faible", action="store_true",
+                        help="retenir ceux dont le site a des défauts visibles, au lieu de ceux sans site")
+    metier.add_argument("--sites-max", type=_limite, default=40, metavar="N",
+                        help="nombre maximal de sites visités avec --site-faible (défaut : 40)")
+    metier.add_argument("--deja-vus", action="store_true", help="refaire les recherches et montrer les déjà vus")
+    metier.add_argument("--json", action="store_true", help="écrire uniquement l'objet JSON sur stdout")
+    for commande in (constat, metier):
+        commande.add_argument("--site", type=_filtres, default=(), metavar="FILTRE[,FILTRE]",
+                              help="sans : n'a pas de site ; " + " ; ".join(
+                                  f"{nom} : {sens}" for nom, sens in FILTRES.items()))
     commandes.add_parser("cle", help="enregistrer sa propre clé Google Places sur cet ordinateur")
     quota = commandes.add_parser("quota", help="afficher la consommation et les plafonds text_pro")
     quota.add_argument("--google", action="store_true",
@@ -369,6 +407,78 @@ def _constater(conn, args, cfg, http, guard, lieu=None):
     return code
 
 
+def _metier(conn, args, http, guard):
+    """Constats par métier : même forme que « constat », rien de Google n'est gardé."""
+    if args.ville and "," not in args.ville:
+        raise _ErreurCli("Préciser le pays : --ville \"Barcelone, Espagne\".")
+    if args.requete and args.metier == TOUS:
+        raise _ErreurCli("--requete s'utilise avec un seul métier.")
+    if not args.ville and normaliser(args.zone) not in _ZONES_AUTORISEES:
+        raise _ErreurCli("Zone hors Montréal/Laval : utiliser --ville avec le pays.")
+    lieu = lieu_connu(conn, args.ville, args.zone) if args.ville else None
+    code, bilan = 0, {}
+    with redirect_stdout(sys.stderr):
+        cle = _preparer_google(guard, http)
+        try:
+            rechercher(conn, args.metier, args.zone, args.ville, args.nombre, args.appels_max, cle,
+                       guard, http, langue=langue(lieu["code_pays"]) if lieu else "fr",
+                       requete=args.requete, deja_vus=args.deja_vus, bilan=bilan,
+                       juger=analyser if args.site else None, sites_max=args.sites_max,
+                       filtres=args.site)
+        except (QuotaEpuise, ErreurGoogle, HorsLigne) as exc:
+            print(f"Arrêt du lot : {exc} Résultats déjà trouvés conservés.")
+            code = 1
+        print(f"{bilan['examines']} fiche(s) examinée(s) : {bilan['avec_site']} avec un site, "
+              f"{bilan['chaines']} bannière(s) écartée(s) en plus.")
+    resultat = {"demandes": args.nombre, "trouves": len(bilan["trouves"]),
+                "constats": list(bilan["trouves"].values()), "appels": bilan["appels"],
+                "examines": bilan["examines"], "avec_site": bilan["avec_site"],
+                "tarif": guard.sku, "quota": guard.etat(), "attribution": "Source : Google Maps"}
+    if args.site:
+        resultat.update(sites_visites=bilan["sites_visites"], non_juges=bilan["non_juges"])
+    print(json.dumps(resultat, ensure_ascii=False) if args.json else texte_constats(resultat))
+    sys.stdout.flush()
+    memoriser(conn, bilan)
+    return code
+
+
+def _constater_sites(conn, args, guard, lieu=None):
+    """Visiter les sites connus d'OSM ; ni clé, ni appel Google."""
+    if args.sans_site or args.appels_max:
+        raise _ErreurCli("Un filtre sur le site ne va ni avec --sans-site ni avec --appels-max.")
+    trouves, code, visites, non_juges = [], 0, 0, 0
+    with redirect_stdout(sys.stderr):
+        candidats = _sans_chaines(conn, selectionner_sites(
+            conn, args.zone, args.type, args.deja_vus))
+        for row in candidats:
+            if len(trouves) >= args.nombre:
+                break
+            url = site_connu(row)
+            analyse = lire_site(conn, row["id"], url)
+            if analyse is None:
+                if visites >= args.sites_max:
+                    continue
+                visites += 1
+                try:
+                    analyse = save_site(conn, row["id"], url, analyser(url))
+                except HorsLigne as exc:
+                    print(f"Arrêt du lot : {exc} Résultats déjà validés conservés.")
+                    code = 1
+                    break
+            non_juges += analyse["statut"] == "non_juge"
+            if correspond(analyse, args.site):
+                trouves.append((row, analyse))
+    trouves.sort(key=lambda t: -t[1]["score"])
+    resultat = {"demandes": args.nombre, "trouves": len(trouves),
+                "constats": [rediger_site(row, analyse) for row, analyse in trouves], "appels": 0,
+                "tarif": guard.sku, "quota": guard.etat(), "attribution": _attribution(lieu),
+                "sites_visites": visites, "non_juges": non_juges}
+    print(json.dumps(resultat, ensure_ascii=False) if args.json else texte_constats(resultat))
+    sys.stdout.flush()
+    save_constats(conn, (row["id"] for row, _ in trouves))
+    return code
+
+
 def _chercher(conn, args, lieu, exports):
     couleurs = [args.couleur] if args.couleur else ["rouge", "orange"]
     sql = """
@@ -414,6 +524,14 @@ def main(argv=None, *, http=None, db_path=None,
                 parser.error("zone ou ville manquante")
         except SystemExit as exc:
             return int(exc.code)
+        if args.commande in ("constat", "metier"):
+            if args.site == ("sans",):
+                if args.site_faible:
+                    raise _ErreurCli("--site sans ne va pas avec --site-faible.")
+                # « metier » cherche déjà ceux sans site quand aucun filtre n'est donné.
+                args.site, args.sans_site = (), True
+            elif args.site_faible:
+                args.site = tuple(sorted({*args.site, "faible"}))
         if args.commande == "cle":
             return _enregistrer_cle()
         cfg = load_config(config_path)
@@ -422,7 +540,7 @@ def main(argv=None, *, http=None, db_path=None,
         conn.row_factory = sqlite3.Row
         transport = http if http is not None else _http
         lieu = None
-        if getattr(args, "ville", None):
+        if getattr(args, "ville", None) and args.commande != "metier":
             lieu = _lieu(conn, args, cfg, transport)
             args.zone = lieu["zone"]
             cfg = {**cfg, "relation": lieu["relation"]}
@@ -431,7 +549,8 @@ def main(argv=None, *, http=None, db_path=None,
         elif args.commande == "chercher":
             _chercher(conn, args, lieu, Path(db_path).parent.parent / "exports")
         else:
-            sku = "text_enterprise" if getattr(args, "sans_site", False) else "text_pro"
+            enterprise = args.commande == "metier" or getattr(args, "sans_site", False)
+            sku = "text_enterprise" if enterprise else "text_pro"
             guard = QuotaGuard(conn, sku, **cfg["quota"][sku],
                                notifier=notifier if notifier is not None else notifier_macos)
             if args.commande == "quota":
@@ -439,6 +558,10 @@ def main(argv=None, *, http=None, db_path=None,
                 _afficher_quota(QuotaGuard(conn, "text_enterprise", **cfg["quota"]["text_enterprise"]))
                 if args.google:
                     _afficher_google_cloud(guard, transport)
+            elif args.commande == "metier":
+                return _metier(conn, args, transport, guard)
+            elif args.commande == "constat" and args.site:
+                return _constater_sites(conn, args, guard, lieu)
             elif args.commande == "constat":
                 return _constater(conn, args, cfg, transport, guard, lieu)
             else:

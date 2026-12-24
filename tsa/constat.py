@@ -4,6 +4,7 @@ import json
 from urllib.parse import urlencode
 
 from tsa.classement import site_connu
+from tsa.site import couleur, raisons as raisons_site
 
 
 ABSENT = "rien trouvé dans la source"
@@ -84,6 +85,41 @@ def selectionner(conn, zone, type_=None, deja_vus=False, *, non_verifies=False, 
                 " COALESCE(c.vu_le, '') DESC, c.id")
     lignes = conn.execute(sql, params).fetchall()
     return [ligne for ligne in lignes if not site_connu(ligne)] if sans_site else lignes
+
+
+def selectionner_sites(conn, zone, type_=None, deja_vus=False) -> list:
+    """Commerces dont OSM connaît déjà un site à eux, fiches récentes d'abord."""
+    sql = f"""SELECT c.*, {_PERIMEE} AS perimee,
+            l.nom AS lieu_nom, l.ville AS lieu_ville, l.pays AS lieu_pays
+        FROM commerces c LEFT JOIN lieux l ON l.zone = c.zone
+        WHERE c.zone = ? AND c.source = 'osm' AND NOT EXISTS (
+            SELECT 1 FROM verifications v WHERE v.commerce_id = c.id AND v.couleur = 'ferme')"""
+    params = [zone]
+    if type_ is not None:
+        sql += " AND c.type = ?"
+        params.append(type_)
+    if not deja_vus:
+        sql += " AND NOT EXISTS (SELECT 1 FROM constats s WHERE s.commerce_id = c.id)"
+    sql += " ORDER BY perimee, COALESCE(c.vu_le, '') DESC, c.id"
+    return [ligne for ligne in conn.execute(sql, params) if site_connu(ligne)]
+
+
+def rediger_site(commerce, analyse) -> dict:
+    """Même présentation qu'un constat, avec les défauts relevés sur le site."""
+    c = dict(commerce)
+    site = site_connu(c)
+    base = rediger({**c, "couleur": couleur(analyse), "verifie_le": analyse["analyse_le"]})
+    raisons = raisons_site(analyse, f" le {analyse['analyse_le'].split('T')[0]}")
+    if "mort" in analyse["codes"]:
+        raisons.append("Attention : le lien d'OpenStreetMap peut être vieux ou mal écrit ; "
+                       "chercher le site actuel sur le web.")
+    if c.get("perimee"):
+        raisons.append("Attention : vieille fiche OpenStreetMap, le commerce peut être fermé.")
+    raisons.append("Semble indépendant : aucune chaîne détectée.")
+    return {**base, "raisons": raisons, "site": site, "score": analyse["score"],
+            "signaux": analyse["signaux"],
+            "pages_vues": [*base["pages_vues"], {"titre": "Site du commerce", "url": site}],
+            "a_verifier": {"titre": "Site du commerce — à ouvrir pour confirmer", "url": site}}
 
 
 def rediger(commerce) -> dict:
@@ -167,6 +203,9 @@ def texte(resultat) -> str:
             *(f"- {page['titre']} : {page['url']}" for page in c["pages_vues"]),
             f"À vérifier : {c['a_verifier']['titre']} : {c['a_verifier']['url']}",
         ])
+    if "sites_visites" in resultat:
+        lignes.extend(["", f"Sites visités : {resultat['sites_visites']} · "
+                       f"non jugés : {resultat['non_juges']}"])
     q = resultat["quota"]
     lignes.extend(["", f"Quota {resultat['tarif']} : jour {q['jour']}/{q['max_jour']} · "
                    f"mois {q['mois']}/{q['max_mois']}", resultat["attribution"]])

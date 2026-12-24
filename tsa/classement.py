@@ -21,10 +21,10 @@ def site_propre(url) -> bool:
     return "." in hote and not any(hote == h or hote.endswith("." + h) for h in _PAS_UN_SITE)
 
 
-def site_connu(commerce) -> bool:
-    """Un site à soi est déjà inscrit dans la source importée."""
+def site_connu(commerce) -> str | None:
+    """Premier site à soi déjà inscrit dans la source importée, sinon None."""
     liens = json.loads(commerce["liens"]) if commerce["liens"] else []
-    return any(site_propre(lien) for lien in (*liens, commerce["web"]))
+    return next((lien.strip() for lien in (*liens, commerce["web"]) if site_propre(lien)), None)
 
 
 def classer(commerce, place: dict | None, avec_site=False) -> tuple[str, str, str | None]:

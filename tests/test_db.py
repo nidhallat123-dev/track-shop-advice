@@ -37,9 +37,14 @@ class TestDb(unittest.TestCase):
             ],
             "quota": [("sku", "TEXT", 1), ("jour", "TEXT", 2), ("n", "INTEGER", 0)],
             "constats": [("commerce_id", "INTEGER", 1), ("sorti_le", "TEXT", 0)],
+            "metiers_vus": [("place_id", "TEXT", 1), ("sorti_le", "TEXT", 0)],
+            "metiers_recherches": [("requete", "TEXT", 1), ("faite_le", "TEXT", 0)],
             "lieux": [("relation", "INTEGER", 1), ("zone", "TEXT", 0), ("nom", "TEXT", 0),
                       ("ville", "TEXT", 0), ("pays", "TEXT", 0), ("code_pays", "TEXT", 0)],
             "requetes_lieux": [("requete", "TEXT", 1), ("relation", "INTEGER", 0)],
+            "sites": [("commerce_id", "INTEGER", 1), ("url", "TEXT", 0), ("analyse_le", "TEXT", 0),
+                      ("statut", "TEXT", 0), ("score", "INTEGER", 0), ("signaux", "TEXT", 0),
+                      ("codes", "TEXT", 0)],
         }
         self.assertEqual(
             {row[0] for row in self.conn.execute(

@@ -4,6 +4,10 @@ Dis à Claude « sors-moi 5 commerces à Gràcia, Barcelone » : il trouve des
 commerces indépendants **sans site web**, vérifie chacun et te remet un constat
 avec l'adresse, l'activité, les contacts publics et les pages vues.
 
+Il cherche aussi quinze métiers haut de gamme (dentistes, notaires, avocats,
+rénovation…) et les commerces dont le **site est faible** : « sors-moi 5 dentistes
+avec un site à refaire à Outremont ».
+
 *In English: ask Claude "find me 5 local shops without a website in Gràcia,
 Barcelona". It works in any city covered by OpenStreetMap and answers in your
 language. The setup steps below are the same; the command line is in French.*
@@ -81,6 +85,55 @@ En JSON, stdout contient seulement `{demandes, trouves, constats, appels, tarif,
 quota, attribution}` ; les diagnostics vont sur stderr. Un affichage réussi et vidé
 sur stdout inscrit les commerces dans `constats` pour les prochaines demandes.
 
+## Métiers haut de gamme
+
+```sh
+python3 -m tsa metier dentiste --zone "Outremont"
+python3 -m tsa metier avocat-immigration --zone "Montréal" --appels-max 10
+python3 -m tsa metier haut-de-gamme --zone "Le Plateau-Mont-Royal" --appels-max 15
+python3 -m tsa metier dentiste --ville "Barcelone, Espagne" --zone "Gràcia" --requete "dentista"
+```
+
+Quinze métiers : `python3 -m tsa metier --help`. OSM les connaît trop peu, donc cette
+commande interroge Google directement, à raison de 20 fiches par recherche, et retient
+celles sans site à elles. Les fiches fermées, d'un autre métier, hors de Montréal et
+Laval ou d'une grande bannière sont écartées. `restaurant` ne garde que les niveaux de
+prix élevés selon Google. Une recherche épuisée n'est pas refaite avant 30 jours.
+
+Google ne permet de conserver que l'identifiant d'une fiche : nom, adresse et téléphone
+sont affichés, jamais enregistrés, et ne figurent pas dans l'export CSV. Le plafond de
+32 recherches par jour et 990 par mois est partagé avec `constat --sans-site`.
+
+## Filtres sur le site
+
+```sh
+python3 -m tsa metier dentiste --zone "Outremont" --site-faible --appels-max 3
+python3 -m tsa constat --zone "Le Plateau-Mont-Royal" --type dentist --site-faible
+python3 -m tsa metier notaire --zone "Laval" --site http,telephone
+```
+
+`--site` choisit ce qu'on cherche : `sans`, `avec`, `faible`, `mort`, `http`, `certificat`,
+`telephone`, `vieux`, `rendez-vous` ou `reseau`. Séparés par une virgule, les filtres
+doivent tous être remplis. `--site-faible` équivaut à `--site faible`.
+
+`--site-faible` retient les commerces qui ont un site, mais avec des défauts visibles sur
+sa page d'accueil. Avec `constat`, il lit les sites connus d'OSM, sans clé ni appel
+Google ; avec `metier`, ceux des fiches Google, sans recherche de plus par site.
+
+| Défaut | Points |
+|---|---|
+| Le site ne s'ouvre pas (deux essais) | 5 |
+| Certificat de sécurité invalide | 4 |
+| Pas de HTTPS, non adapté au téléphone, ou simple renvoi vers un réseau social | 3 |
+| Copyright de 5 ans et plus (3 ou 4 ans : 1 point) | 2 |
+| Pas de titre, pas de description, aucun rendez-vous ni formulaire repéré, HTTPS non proposé | 1 |
+
+À partir de 3 points, le site est « faible ». Les défauts à 1 point comptent pour 2 au
+plus : seuls, ils ne suffisent jamais. Un site qui refuse la lecture automatique, ou
+construit par un script, est « non jugé ». Le programme respecte robots.txt, refuse les
+adresses internes et visite au plus `--sites-max` sites (40). L'analyse d'un site connu
+d'OSM est gardée 30 jours ; celle d'un site fourni par Google n'est jamais enregistrée.
+
 ## Autres villes
 
 ```sh
@@ -137,7 +190,7 @@ compte payant, la mettre à 160 dans la page Quotas avant toute recherche.
 Le quota réserve chaque appel avant son envoi, sans remboursement : alerte à
 4 000 appels par mois, arrêt à 4 990 par mois ou 160 par jour, selon le fuseau
 America/Los_Angeles. L'alerte et l'arrêt affichent aussi une notification macOS.
-Le nom, l'adresse et la position fournis par Google ne sont pas enregistrés.
+Aucun nom, adresse, téléphone ou position fourni par Google n'est enregistré.
 Une fiche introuvable ne prouve pas que le commerce est absent d'Internet.
 
 ## Tests

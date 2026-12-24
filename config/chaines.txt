@@ -269,3 +269,73 @@ Fairstone
 Fix Auto
 Hilton
 Voyages Club Adventure
+
+# Immobilier
+RE/MAX
+Royal LePage
+Century 21
+Via Capitale
+Proprio Direct
+Keller Williams
+Engel & Völkers
+Sotheby's
+=Sutton
+Groupe Sutton
+Sutton Québec
+DuProprio
+eXp Realty
+eXp Agence immobilière
+KW Urbain
+
+# Comptabilité et droit : grands cabinets et bannières
+H&R Block
+Deloitte
+KPMG
+Ernst & Young
+PricewaterhouseCoopers
+=PwC
+=EY
+=BDO
+BDO Canada
+MNP
+Raymond Chabot
+=Mallette
+Mallette CPA
+=Richter
+Richter LLP
+Liberty Tax
+Impôts Liberté
+Norton Rose Fulbright
+Borden Ladner Gervais
+McCarthy Tétrault
+Fasken
+Stikeman Elliott
+Osler Hoskin
+=Lavery
+Lavery Avocats
+Blake Cassels
+=Dentons
+Dentons Canada
+Gowling WLG
+Langlois Avocats
+Miller Thomson
+Robinson Sheppard Shapiro
+Aide juridique
+
+# Santé, esthétique et animaux
+Kinatex
+Action Sport Physio
+Physio Extra
+Physiothérapie Universelle
+PhysioActif
+Epiderma
+Médicart
+Dermapure
+Opto-Réseau
+OPTO Plus
+FYidoctors
+Visique
+Passionimo
+Globalvet
+Centre vétérinaire DMV
+SPCA

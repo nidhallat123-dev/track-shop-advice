@@ -1,6 +1,6 @@
 {
   "name": "track-shop-advice",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Trouve des commerces indépendants sans site web dans une ville, avec un constat vérifié. Finds independent local shops without a website, anywhere in the world.",
   "skills": "./skill/",
   "author": {

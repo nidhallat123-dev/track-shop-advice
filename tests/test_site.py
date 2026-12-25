@@ -61,7 +61,7 @@ class TestAnalyse(unittest.TestCase):
             ("2015-2026", "2015-2021", 2, "Copyright affiché : 2021"),
             ("<title>Nuages</title>", "<title> </title>", 1, "titre"),
             ('<meta name="description" content="Clinique">', "", 1, "description"),
-            ('<a href="/rdv">Prendre rendez-vous</a>', "", 1, "rendez-vous"),
+            ('<a href="/rdv">Prendre rendez-vous</a>', "<form><textarea></textarea></form>", 1, "rendez-vous"),
         ]
         for avant, apres, score, mot in cas:
             with self.subTest(mot=mot):
@@ -75,7 +75,7 @@ class TestAnalyse(unittest.TestCase):
     def test_petits_defauts_seuls_jamais_faible(self):
         corps = f"<meta name='viewport' content='width=device-width'><p>{TEXTE}</p><p>© 2022 Nuages</p>"
         analyse = juger({URL: page(corps)})
-        self.assertEqual((analyse["score"], len(analyse["signaux"])), (2, 4))
+        self.assertEqual((analyse["score"], len(analyse["signaux"])), (2, 5))
         self.assertFalse(est_faible(analyse))
         self.assertTrue(est_faible(juger({URL: page(corps.replace("2022", "2018"))})))
 
@@ -87,13 +87,16 @@ class TestAnalyse(unittest.TestCase):
             "http": juger({http: page(), URL: page()}, http),
             "telephone": juger({URL: page(BONNE.replace("viewport", "autre"))}),
             "vieux": juger({URL: page(BONNE.replace("2015-2026", "2023"))}),
-            "rendez-vous": juger({URL: page(BONNE.replace("Prendre rendez-vous", "Voir").replace("/rdv", "/x"))}),
+            "rendez-vous": juger({URL: page(BONNE.replace("Prendre rendez-vous", "Voir").replace("/rdv", "/x")
+                                              + "<textarea></textarea>")}),
+            "formulaire": juger({URL: page(BONNE.replace("Prendre rendez-vous", "Voir").replace("/rdv", "/x"))}),
             "reseau": juger({URL: page("", 301, location="https://facebook.com/nuages")}),
         }
         self.assertEqual(set(cas) | {"avec", "faible"}, set(site.FILTRES))
         for nom, analyse in cas.items():
             with self.subTest(nom=nom):
-                self.assertEqual([f for f in cas if site.correspond(analyse, (f,))], [nom])
+                self.assertEqual([f for f in cas if site.correspond(analyse, (f,))],
+                                 ["rendez-vous", nom] if nom == "formulaire" else [nom])
                 self.assertTrue(site.correspond(analyse, ("avec", nom)))
                 self.assertFalse(site.correspond(analyse, ("mort", "vieux")))
         # Illisible sans navigateur, mais l'absence de HTTPS reste certaine.
@@ -111,12 +114,32 @@ class TestAnalyse(unittest.TestCase):
 
     def test_formulaire_accepte_mais_pas_la_recherche(self):
         lien = '<a href="/rdv">Prendre rendez-vous</a>'
-        for html, score in (("<form><input type='email' name='courriel'></form>", 0),
-                            ("<iframe src='https://nuages.janeapp.com/'></iframe>", 0),
-                            ("<form role='search'><input name='mot'></form>", 1),
-                            ("<form><input type='text' name='s'></form>", 1)):
+        for html, codes in (("<form><input type='email' name='courriel'></form>", ["rendez-vous"]),
+                            ("<iframe src='https://form.jotform.com/1'></iframe>", ["rendez-vous"]),
+                            ("<iframe src='https://nuages.janeapp.com/'></iframe>", []),
+                            ("<form role='search'><input name='mot'></form>", ["rendez-vous", "formulaire"]),
+                            ("<form><input type='text' name='s'></form>", ["rendez-vous", "formulaire"])):
             with self.subTest(html=html):
-                self.assertEqual(juger({URL: page(BONNE.replace(lien, html))})["score"], score)
+                self.assertEqual(juger({URL: page(BONNE.replace(lien, html))})["codes"], codes)
+
+    def test_page_contact_lue_avant_de_conclure(self):
+        contact = URL + "contact"
+        accueil = page(BONNE.replace('<a href="/rdv">Prendre rendez-vous</a>',
+                                     '<a href="https://autre.invalid/contact">Ailleurs</a>'
+                                     '<a href="mailto:a@b.invalid">Contact</a><a href="/contact#bas">Nous joindre</a>'))
+        for suite, codes in ((page(TEXTE + "<form><textarea></textarea></form>"), ["rendez-vous"]),
+                             (page(TEXTE + "<button>Réserver en ligne</button>"), []),
+                             (page(TEXTE), ["rendez-vous", "formulaire"]),
+                             (page("", 403), []), (NonJuge("coupé"), []),
+                             (page("<div id='root'></div><script src='a.js'></script>"), [])):
+            with self.subTest(suite=suite):
+                ouvrir = web({URL: accueil, contact: suite})
+                self.assertEqual(analyser(URL, ouvrir, 2026)["codes"], codes)
+                self.assertEqual([u for u in ouvrir.vus if "robots" not in u], [URL, contact])
+
+    def test_resume_cache_d_une_application_non_juge(self):
+        corps = BONNE.replace("<body>", "<body><script type='module' src='/a.js'></script><div id='root'>")
+        self.assertEqual(juger({URL: page(corps.replace("Prendre rendez-vous", "Équipe"))})["statut"], "non_juge")
 
     def test_site_injoignable_apres_un_second_essai(self):
         for echec in (Injoignable("il ne répond pas à temps"), page("", 500), page("", 522)):

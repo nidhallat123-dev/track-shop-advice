@@ -73,7 +73,8 @@ Traduire la demande en un filtre `--site`, le plus précis possible :
 | alerte de sécurité, certificat expiré | `certificat` |
 | pas adapté au téléphone | `telephone` |
 | vieux, pas à jour | `vieux` |
-| sans réservation, rendez-vous ni formulaire | `rendez-vous` |
+| sans réservation ni prise de rendez-vous en ligne | `rendez-vous` |
+| sans réservation ni même un formulaire de contact | `formulaire` |
 | juste une page Facebook à la place du site | `reseau` |
 
 Une virgule exige tous les filtres à la fois : `--site http,telephone`. Pour « l'un ou

@@ -1,4 +1,4 @@
-"""Repérer les défauts visibles d'un site web à partir de sa seule page d'accueil.
+"""Repérer les défauts visibles d'un site web : page d'accueil, puis page contact au besoin.
 
 Les adresses viennent d'OSM, que n'importe qui peut modifier : elles sont
 traitées comme hostiles. Seules des adresses publiques sont contactées, à la
@@ -33,7 +33,8 @@ FILTRES = {
     "certificat": "a un certificat de sécurité invalide",
     "telephone": "a un site non adapté au téléphone",
     "vieux": "affiche un copyright de 3 ans ou plus",
-    "rendez-vous": "n'a ni rendez-vous, ni réservation, ni formulaire repéré",
+    "rendez-vous": "n'a aucune prise de rendez-vous ni réservation en ligne repérée",
+    "formulaire": "n'a en plus aucun formulaire de contact repéré",
     "reseau": "a une adresse de site qui mène à un réseau social",
 }
 PANNE = 5
@@ -47,6 +48,8 @@ _REDIRECTIONS_MAX = 5
 _AGE_COPYRIGHT = 3
 _AGE_COPYRIGHT_FORT = 5
 _TEXTE_MIN = 200
+# Une application peut cacher un résumé pour Google à la place de sa vraie page.
+_TEXTE_MIN_APPLICATION = 1500
 # Expiré, autosigné ou mauvais nom : un navigateur affiche une alerte. Une chaîne
 # incomplète, elle, est souvent réparée par le navigateur : ne rien en conclure.
 _CERTIFICAT_REFUSE = {10, 18, 19, 62}
@@ -196,14 +199,17 @@ class _Page(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.viewport = self.description = self.contact = self.annee_auto = False
+        self.application = False
         self.scripts = 0
         self.titre, self.textes, self.actions = [], [], []
+        self.liens = []
         self.rafraichir = None
         self._ignore = self._titre = self._action = 0
         self._champs = None
 
     def handle_starttag(self, tag, attrs):
         attrs = {nom: valeur or "" for nom, valeur in attrs}
+        self.application |= attrs.get("id") in ("root", "app")
         if tag in ("script", "style", "template"):
             self._ignore += 1
             self.scripts += tag == "script"
@@ -219,6 +225,8 @@ class _Page(HTMLParser):
         elif tag in ("a", "button"):
             self._action += 1
             self.actions.append(" " + attrs.get("href", "") + " " + attrs.get("aria-label", "") + " ")
+            if attrs.get("href"):
+                self.liens.append([attrs["href"], attrs.get("aria-label", "")])
         elif tag == "iframe":
             self.actions.append(" " + attrs.get("src", "") + " ")
         elif tag == "form":
@@ -248,12 +256,15 @@ class _Page(HTMLParser):
             self.textes.append(data)
             if self._action:
                 self.actions.append(data)
+                if self.liens:
+                    self.liens[-1][1] += " " + data
 
 
 _RENDEZ_VOUS = re.compile(
     r"rendez[\s-]*vous|\brdv\b|r[ée]serv|appointment|\bbook(?:ing)?\b|\bcitas?\b|schedul"
-    r"|janeapp|gorendezvous|calendly|clinia|opentable|resy\.com|libroreserve|fresha|squareup"
-    r"|typeform|jotform|docs\.google\.com/forms", re.I)
+    r"|janeapp|gorendezvous|calendly|clinia|opentable|resy\.com|libroreserve|fresha|squareup", re.I)
+_FORMULAIRE = re.compile(r"typeform|jotform|docs\.google\.com/forms|forms\.gle", re.I)
+_PAGE_CONTACT = re.compile(r"contact|joindre|nous[ -]?[ée]crire", re.I)
 _ANNEE = r"(?:19|20)\d\d"
 _COPYRIGHT = re.compile(
     rf"(?:{_ANNEE}\s*)?(?:©|\(c\)(?=\s*{_ANNEE})|copyright|tous droits r[ée]serv[ée]s)[^©]{{0,40}}", re.I)
@@ -269,7 +280,42 @@ def _texte(corps, type_contenu) -> str:
         return corps.decode("utf-8", "replace")
 
 
-def _signaux_page(page, texte, tronque, annee) -> list[tuple[int, str, str]]:
+def _illisible(page, texte) -> bool:
+    return bool(page.scripts) and len(texte) < (_TEXTE_MIN_APPLICATION if page.application else _TEXTE_MIN)
+
+
+def _contact(page, url, visite) -> tuple[bool, bool, str] | None:
+    """(rendez-vous, formulaire, pages lues), ou None si rien n'est certain.
+
+    Le formulaire est souvent sur la page contact : la lire avant de conclure.
+    """
+    def lire(p):
+        actions = " ".join(p.actions)
+        return bool(_RENDEZ_VOUS.search(actions)), p.contact or bool(_FORMULAIRE.search(actions))
+    rdv, formulaire = lire(page)
+    if rdv:
+        return rdv, formulaire, ""
+    hote = urlsplit(url).hostname
+    for lien, texte in page.liens:
+        try:
+            cible = urljoin(url, lien.strip()).split("#")[0]
+            interne = cible.startswith("http") and urlsplit(cible).hostname == hote and cible != url
+        except ValueError:
+            continue
+        if not interne or not _PAGE_CONTACT.search(urlsplit(cible).path + " " + texte):
+            continue
+        try:
+            _, reponse, suite = visite.aller(cible)
+        except (Injoignable, CertificatInvalide, NonJuge):
+            return None
+        if suite is None or reponse.tronque or _illisible(suite, " ".join(" ".join(suite.textes).split())):
+            return None
+        rdv, formulaire_contact = lire(suite)
+        return rdv, formulaire or formulaire_contact, "la page d'accueil ni sur la page contact"
+    return rdv, formulaire, "la page visitée"
+
+
+def _signaux_page(page, texte, tronque, annee, contact) -> list[tuple[int, str, str]]:
     signaux = []
     if not page.viewport:
         signaux.append((3, "telephone", "Page non adaptée au téléphone (aucun réglage d'affichage mobile)."))
@@ -284,9 +330,11 @@ def _signaux_page(page, texte, tronque, annee) -> list[tuple[int, str, str]]:
         signaux.append((1, "titre", "Aucun titre de page repéré."))
     if not page.description:
         signaux.append((1, "description", "Aucune description pour Google repérée sur la page visitée."))
-    if not tronque and not page.contact and not _RENDEZ_VOUS.search(" ".join(page.actions)):
-        signaux.append((1, "rendez-vous", "Aucun lien de rendez-vous, de réservation ni formulaire "
-                           "repéré sur la page visitée."))
+    if not tronque and contact and not contact[0]:
+        _, formulaire, pages = contact
+        signaux.append((1, "rendez-vous", f"Aucune prise de rendez-vous ni réservation repérée sur {pages}."))
+        if not formulaire:
+            signaux.append((1, "formulaire", f"Aucun formulaire de contact repéré sur {pages}."))
     return signaux
 
 
@@ -407,12 +455,12 @@ def _analyser(url, ouvrir, annee):
                       else f"Réponse inattendue du site ({reponse.code}).")
     texte = " ".join(" ".join(page.textes).split())
     https = _signal_https(finale, ouvrir) if finale.startswith("http://") else None
-    if len(texte) < _TEXTE_MIN and page.scripts:
+    if _illisible(page, texte):
         # Le contenu est illisible, mais l'absence de HTTPS reste certaine.
         if https is None:
             raise NonJuge("Page construite par un script : illisible sans navigateur.")
         return finale, [https]
-    return finale, _signaux_page(page, texte, reponse.tronque, annee) + ([https] if https else [])
+    return finale, _signaux_page(page, texte, reponse.tronque, annee, _contact(page, finale, visite)) + ([https] if https else [])
 
 
 def analyser(url, ouvrir=ouvrir, annee=None) -> dict:

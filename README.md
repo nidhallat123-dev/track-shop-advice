@@ -113,11 +113,11 @@ python3 -m tsa metier notaire --zone "Laval" --site http,telephone
 ```
 
 `--site` choisit ce qu'on cherche : `sans`, `avec`, `faible`, `mort`, `http`, `certificat`,
-`telephone`, `vieux`, `rendez-vous` ou `reseau`. Séparés par une virgule, les filtres
+`telephone`, `vieux`, `rendez-vous`, `formulaire` ou `reseau`. Séparés par une virgule, les filtres
 doivent tous être remplis. `--site-faible` équivaut à `--site faible`.
 
 `--site-faible` retient les commerces qui ont un site, mais avec des défauts visibles sur
-sa page d'accueil. Avec `constat`, il lit les sites connus d'OSM, sans clé ni appel
+sa page d'accueil ; la page contact est lue avant de dire qu'il manque un formulaire. Avec `constat`, il lit les sites connus d'OSM, sans clé ni appel
 Google ; avec `metier`, ceux des fiches Google, sans recherche de plus par site.
 
 | Défaut | Points |
@@ -126,7 +126,7 @@ Google ; avec `metier`, ceux des fiches Google, sans recherche de plus par site.
 | Certificat de sécurité invalide | 4 |
 | Pas de HTTPS, non adapté au téléphone, ou simple renvoi vers un réseau social | 3 |
 | Copyright de 5 ans et plus (3 ou 4 ans : 1 point) | 2 |
-| Pas de titre, pas de description, aucun rendez-vous ni formulaire repéré, HTTPS non proposé | 1 |
+| Pas de titre, pas de description, aucune prise de rendez-vous repérée, aucun formulaire repéré, HTTPS non proposé | 1 |
 
 À partir de 3 points, le site est « faible ». Les défauts à 1 point comptent pour 2 au
 plus : seuls, ils ne suffisent jamais. Un site qui refuse la lecture automatique, ou
